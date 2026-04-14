@@ -6,7 +6,11 @@ import type { EnrollmentRepository } from "@enrollment/domain/repositories/enrol
 import { enrollmentsSchema } from "@enrollment/infra/schemas/enrollment.schema";
 import { Injectable } from "@nestjs/common";
 import { DrizzleService } from "@shared/infra/database/drizzle.service";
-import { and, eq } from "drizzle-orm";
+import type {
+  PaginatedResult,
+  PaginationParams,
+} from "@shared/infra/hateoas";
+import { and, count, eq } from "drizzle-orm";
 
 @Injectable()
 export class DrizzleEnrollmentRepository implements EnrollmentRepository {
@@ -50,19 +54,41 @@ export class DrizzleEnrollmentRepository implements EnrollmentRepository {
     });
   }
 
-  async findByClassOfferingId(classOfferingId: string): Promise<Enrollment[]> {
-    const rows = await this.drizzleService.db
-      .select()
-      .from(enrollmentsSchema)
-      .where(eq(enrollmentsSchema.classOfferingId, classOfferingId));
+  async findByClassOfferingId(
+    classOfferingId: string,
+    pagination: PaginationParams,
+  ): Promise<PaginatedResult<Enrollment>> {
+    const { page, limit } = pagination;
+    const offset = (page - 1) * limit;
+    const where = eq(enrollmentsSchema.classOfferingId, classOfferingId);
 
-    return rows.map(
+    const [rows, totalResult] = await Promise.all([
+      this.drizzleService.db
+        .select()
+        .from(enrollmentsSchema)
+        .where(where)
+        .limit(limit)
+        .offset(offset),
+      this.drizzleService.db
+        .select({ value: count() })
+        .from(enrollmentsSchema)
+        .where(where),
+    ]);
+
+    const data = rows.map(
       (row) =>
         Enrollment.restore({
           ...row,
           status: row.status as EnrollmentStatus,
         })!,
     );
+
+    return {
+      data,
+      total: totalResult[0]?.value ?? 0,
+      page,
+      limit,
+    };
   }
 
   async findByStudentAndClassOffering(

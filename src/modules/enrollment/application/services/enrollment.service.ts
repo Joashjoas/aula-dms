@@ -13,6 +13,10 @@ import {
   Injectable,
   NotFoundException,
 } from "@nestjs/common";
+import type {
+  PaginatedResult,
+  PaginationParams,
+} from "@shared/infra/hateoas";
 
 @Injectable()
 export class EnrollmentService {
@@ -57,9 +61,23 @@ export class EnrollmentService {
     await this.enrollmentRepository.cancel(id);
   }
 
-  async listByClassOffering(classOfferingId: string): Promise<EnrollmentDto[]> {
-    const response =
-      await this.enrollmentRepository.findByClassOfferingId(classOfferingId);
-    return response.map((row) => EnrollmentDto.from(row)!);
+  async findById(id: string): Promise<EnrollmentDto | null> {
+    const enrollment = await this.enrollmentRepository.findById(id);
+    return EnrollmentDto.from(enrollment);
+  }
+
+  async listByClassOffering(
+    classOfferingId: string,
+    pagination: PaginationParams,
+  ): Promise<PaginatedResult<EnrollmentDto>> {
+    const result = await this.enrollmentRepository.findByClassOfferingId(
+      classOfferingId,
+      pagination,
+    );
+
+    return {
+      ...result,
+      data: result.data.map((row) => EnrollmentDto.from(row)!),
+    };
   }
 }

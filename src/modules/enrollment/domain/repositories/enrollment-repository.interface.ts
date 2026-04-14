@@ -1,4 +1,8 @@
 import type { Enrollment } from "@enrollment/domain/models/enrollment.entity";
+import type {
+  PaginatedResult,
+  PaginationParams,
+} from "@shared/infra/hateoas";
 
 export const ENROLLMENT_REPOSITORY = Symbol("ENROLLMENT_REPOSITORY");
 
@@ -6,7 +10,10 @@ export interface EnrollmentRepository {
   create(enrollment: Enrollment): Promise<void>;
   cancel(id: string): Promise<void>;
   findById(id: string): Promise<Enrollment | null>;
-  findByClassOfferingId(classOfferingId: string): Promise<Enrollment[]>;
+  findByClassOfferingId(
+    classOfferingId: string,
+    pagination: PaginationParams,
+  ): Promise<PaginatedResult<Enrollment>>;
   findByStudentAndClassOffering(
     studentId: string,
     classOfferingId: string,
